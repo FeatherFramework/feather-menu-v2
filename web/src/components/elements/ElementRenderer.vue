@@ -29,6 +29,7 @@
   const initialValue = savedDraft && JSON.stringify(savedDraft.base) === JSON.stringify(data.value.value)
     ? savedDraft.value : data.value.value ?? (['number', 'slider'].includes(props.element.type) ? data.value.min ?? 0 : '');
   const localValue = ref(initialValue);
+  const inputControl = ref(null);
   const gridPointerId = ref(null);
   let commitSequence = 0;
   onBeforeUnmount(() => {
@@ -131,6 +132,14 @@
     const value = Math.max(data.value.min ?? 0, Math.min(data.value.max ?? 100, input.valueAsNumber));
     input.value = value; set(value);
   }
+  function stepNumber(direction) {
+    const input = inputControl.value;
+    if (!input || data.value.disabled) return;
+    const previous = input.value;
+    if (direction > 0) input.stepUp();
+    else input.stepDown();
+    if (input.value !== previous) commitNumber({ target: input });
+  }
   function keyGrid(event) {
     const directions = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     const direction = directions[event.key];
@@ -170,7 +179,9 @@
 
     <label v-else-if="element.type === 'input' || element.type === 'number'" class="field">
       <span v-if="data.label">{{ data.label }}</span>
+      <span class="input-control" :class="{ 'number-control': element.type === 'number' }">
       <input
+        ref="inputControl"
         data-menu-control
         class="control"
         :type="element.type === 'number' ? 'number' : 'text'"
@@ -187,6 +198,11 @@
         @input="editInput($event)"
         @change="element.type === 'number' ? commitNumber($event) : emit('change')"
       />
+      <span v-if="element.type === 'number'" class="number-stepper">
+        <button type="button" data-menu-control :aria-label="`${data.label || ''} +`" :disabled="data.disabled || localValue >= (data.max ?? 100)" @pointerdown.prevent @click.prevent="stepNumber(1)"><span class="step-up" aria-hidden="true"></span></button>
+        <button type="button" data-menu-control :aria-label="`${data.label || ''} −`" :disabled="data.disabled || (localValue !== '' && localValue <= (data.min ?? 0))" @pointerdown.prevent @click.prevent="stepNumber(-1)"><span class="step-down" aria-hidden="true"></span></button>
+      </span>
+      </span>
       <span v-if="data.error" :id="`${element.elementId}-error`" class="field-error" role="alert">{{ data.error }}</span>
     </label>
 
